@@ -37,6 +37,10 @@ public class GitHubRepository {
 
     private String language;
 
+    // Daily monitoring setting
+    @Column(name = "monitoring_enabled", nullable = false)
+    private boolean monitoringEnabled = false;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "github_user_id", nullable = false)
     private GitHubUser githubUser;
@@ -118,6 +122,14 @@ public class GitHubRepository {
 
     public void setLanguage(String language) {
         this.language = language;
+    }
+
+    public boolean isMonitoringEnabled() {
+        return monitoringEnabled;
+    }
+
+    public void setMonitoringEnabled(boolean monitoringEnabled) {
+        this.monitoringEnabled = monitoringEnabled;
     }
 
     public GitHubUser getGithubUser() {

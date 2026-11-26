@@ -1,4 +1,3 @@
-
 package com.securescan.securescan.config;
 
 import org.springframework.context.annotation.Bean;
@@ -14,7 +13,6 @@ public class SecurityConfig {
 
     public SecurityConfig(
             GitHubLoginSuccessHandler gitHubLoginSuccessHandler) {
-
         this.gitHubLoginSuccessHandler = gitHubLoginSuccessHandler;
     }
 
@@ -25,13 +23,18 @@ public class SecurityConfig {
         http
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/", "/error").permitAll()
-.requestMatchers(
-    "/api/github/my-repositories",
-    "/api/github/sync-repositories",
-    "/api/github/saved-repositories"
-).authenticated()
 
-.requestMatchers("/api/**").permitAll()
+                // Allow GitHub webhook without login
+                .requestMatchers("/api/webhooks/github").permitAll()
+
+                // These endpoints require authentication
+                .requestMatchers(
+                    "/api/github/my-repositories",
+                    "/api/github/sync-repositories",
+                    "/api/github/saved-repositories"
+                ).authenticated()
+
+                .requestMatchers("/api/**").permitAll()
                 .anyRequest().authenticated()
             )
 
