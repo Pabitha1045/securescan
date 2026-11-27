@@ -1,4 +1,3 @@
-
 package com.securescan.securescan.github;
 
 import java.util.List;
@@ -17,6 +16,8 @@ import com.securescan.securescan.scanner.NpmLockfileParserService;
 import com.securescan.securescan.service.GitHubRepositoryService;
 import com.securescan.securescan.service.ScanHistoryService;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService;
@@ -35,6 +36,8 @@ public class GitHubController {
     private final DependencyScanService dependencyScanService;
     private final NpmLockfileParserService npmLockfileParserService;
     private final ScanHistoryService scanHistoryService;
+    private final GitHubEmailService gitHubEmailService;
+    private final PushScanService pushScanService;
 
     public GitHubController(
             GitHubService gitHubService,
@@ -43,7 +46,9 @@ public class GitHubController {
             DependencyParserService dependencyParserService,
             DependencyScanService dependencyScanService,
             NpmLockfileParserService npmLockfileParserService,
-            ScanHistoryService scanHistoryService) {
+            ScanHistoryService scanHistoryService,
+            GitHubEmailService gitHubEmailService,
+            PushScanService pushScanService) {
 
         this.gitHubService = gitHubService;
         this.repositoryService = repositoryService;
@@ -52,6 +57,8 @@ public class GitHubController {
         this.dependencyScanService = dependencyScanService;
         this.npmLockfileParserService = npmLockfileParserService;
         this.scanHistoryService = scanHistoryService;
+        this.gitHubEmailService = gitHubEmailService;
+        this.pushScanService = pushScanService;
     }
 
     // 1. Get repository details
@@ -74,8 +81,7 @@ public class GitHubController {
         String accessToken = getAccessToken(authentication);
 
         return gitHubService.getRepositoryFile(
-                owner, repo, path, accessToken
-        );
+                owner, repo, path, accessToken);
     }
 
     // 3. Get authenticated user's repositories
@@ -147,8 +153,7 @@ public class GitHubController {
         String accessToken = getAccessToken(authentication);
 
         return gitHubService.discoverDependencyFiles(
-                owner, repo, branch, accessToken
-        );
+                owner, repo, branch, accessToken);
     }
 
     // 8. Parse Python requirements
@@ -162,8 +167,7 @@ public class GitHubController {
         String accessToken = getAccessToken(authentication);
 
         String fileContent = gitHubService.getRepositoryFile(
-                owner, repo, path, accessToken
-        );
+                owner, repo, path, accessToken);
 
         return dependencyParserService.parseRequirementsTxt(fileContent);
     }
@@ -179,8 +183,7 @@ public class GitHubController {
         String accessToken = getAccessToken(authentication);
 
         String fileContent = gitHubService.getRepositoryFile(
-                owner, repo, path, accessToken
-        );
+                owner, repo, path, accessToken);
 
         List<ParsedDependency> dependencies =
                 dependencyParserService.parseRequirementsTxt(fileContent);
@@ -199,8 +202,7 @@ public class GitHubController {
         String accessToken = getAccessToken(authentication);
 
         String fileContent = gitHubService.getRepositoryFile(
-                owner, repo, path, accessToken
-        );
+                owner, repo, path, accessToken);
 
         return npmLockfileParserService.parsePackageLock(fileContent);
     }
@@ -217,16 +219,14 @@ public class GitHubController {
         String accessToken = getAccessToken(authentication);
 
         String fileContent = gitHubService.getRepositoryFile(
-                owner, repo, path, accessToken
-        );
+                owner, repo, path, accessToken);
 
         List<ParsedDependency> dependencies =
                 npmLockfileParserService.parsePackageLock(fileContent);
 
         List<DependencyScanResult> results =
                 dependencyScanService.scanDependencies(
-                        dependencies, "npm"
-                );
+                        dependencies, "npm");
 
         scanHistoryService.saveScan(
                 githubRepoId,
@@ -238,35 +238,76 @@ public class GitHubController {
         return results;
     }
 
-    // 12. Get scan history for a repository
+    // 12. Get scan history.
+    // This reads history from our database, so a GitHub API access token is not needed.
     @GetMapping("/{owner}/{repo}/scan-history")
-    public List<ScanHistory> getRepositoryScanHistory(
+    public ResponseEntity<?> getRepositoryScanHistory(
+            @PathVariable String owner,
+            @PathVariable String repo,
             @RequestParam Long githubRepoId,
-            OAuth2AuthenticationToken authentication) {
+            @AuthenticationPrincipal OAuth2User principal) {
 
-        getAccessToken(authentication);
+        if (principal == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("message", "Please log in with GitHub first."));
+        }
 
-        return scanHistoryService.getRepositoryHistory(githubRepoId);
+        Number githubIdValue = principal.getAttribute("id");
+        if (githubIdValue == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("message", "GitHub account ID was not found."));
+        }
+
+        Long githubId = githubIdValue.longValue();
+
+        // Confirm that this repository belongs to the logged-in GitHub user.
+        GitHubRepository repository = repositoryService
+                .getRepositories(githubId)
+                .stream()
+                .filter(r -> r.getGithubRepoId().equals(githubRepoId))
+                .filter(r -> r.getFullName() != null
+                        && r.getFullName().equalsIgnoreCase(owner + "/" + repo))
+                .findFirst()
+                .orElse(null);
+
+        if (repository == null) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("message",
+                            "You are not authorized to view this repository's scan history."));
+        }
+
+        List<ScanHistory> history =
+                scanHistoryService.getRepositoryHistory(githubRepoId);
+
+        return ResponseEntity.ok(history);
     }
 
-    // 13. Enable daily monitoring for a selected repository
+    // 13. Enable monitoring, retrieve email and run initial scan
     @PostMapping("/{owner}/{repo}/enable-monitoring")
     public Map<String, Object> enableRepositoryMonitoring(
             @PathVariable String owner,
             @PathVariable String repo,
+            OAuth2AuthenticationToken authentication,
             @AuthenticationPrincipal OAuth2User principal) {
 
         if (principal == null) {
             throw new RuntimeException(
-                    "Please connect your GitHub account first"
-            );
+                    "Please connect your GitHub account first");
         }
 
         Number githubIdValue = principal.getAttribute("id");
         Long githubId = githubIdValue.longValue();
 
+        // Get GitHub access token
+        String accessToken = getAccessToken(authentication);
+
+        // Retrieve and save the verified GitHub email
+        String email = gitHubEmailService.fetchAndSaveEmail(
+                githubId, accessToken);
+
         String fullName = owner + "/" + repo;
 
+        // Verify repository ownership
         GitHubRepository repository = repositoryService
                 .getRepositories(githubId)
                 .stream()
@@ -275,44 +316,49 @@ public class GitHubController {
                 .findFirst()
                 .orElseThrow(() ->
                         new RuntimeException(
-                                "Repository not found or not authorized"
-                        )
-                );
+                                "Repository not found or not authorized"));
 
+        // Enable monitoring
         GitHubRepository monitoredRepository =
                 repositoryService.enableMonitoring(
                         repository.getGithubRepoId(),
-                        githubId
-                );
+                        githubId);
+
+        // Run initial scan and send vulnerability report
+        pushScanService.scanAfterPush(
+                monitoredRepository.getGithubRepoId(),
+                monitoredRepository.getFullName()
+        );
 
         return Map.of(
-                "message", "Daily monitoring enabled successfully",
-                "repository", monitoredRepository.getFullName(),
+                "message",
+                "Monitoring enabled and initial scan triggered",
+                "repository",
+                monitoredRepository.getFullName(),
                 "monitoringEnabled",
-                monitoredRepository.isMonitoringEnabled()
+                monitoredRepository.isMonitoringEnabled(),
+                "email",
+                email
         );
     }
 
-    // 14. Retrieve GitHub access token
+    // 14. Retrieve GitHub access token for endpoints that call GitHub APIs.
     private String getAccessToken(
             OAuth2AuthenticationToken authentication) {
 
         if (authentication == null) {
             throw new RuntimeException(
-                    "Please connect your GitHub account first"
-            );
+                    "Please connect your GitHub account first");
         }
 
         OAuth2AuthorizedClient authorizedClient =
                 authorizedClientService.loadAuthorizedClient(
                         authentication.getAuthorizedClientRegistrationId(),
-                        authentication.getName()
-                );
+                        authentication.getName());
 
         if (authorizedClient == null) {
             throw new RuntimeException(
-                    "GitHub authorization not found"
-            );
+                    "GitHub authorization not found");
         }
 
         return authorizedClient.getAccessToken().getTokenValue();

@@ -17,11 +17,18 @@ import org.springframework.web.client.RestClient;
 public class GitHubService {
 
     private final RestClient restClient;
+    private final GitHubAppService gitHubAppService;
 
-    public GitHubService(RestClient.Builder builder) {
+    public GitHubService(
+            RestClient.Builder builder,
+            GitHubAppService gitHubAppService) {
+
+        this.gitHubAppService = gitHubAppService;
+
         this.restClient = builder
                 .baseUrl("https://api.github.com")
                 .defaultHeader("Accept", "application/vnd.github+json")
+                .defaultHeader("X-GitHub-Api-Version", "2022-11-28")
                 .defaultHeader("User-Agent", "SecureScan")
                 .build();
     }
@@ -43,7 +50,7 @@ public class GitHubService {
         return getRepositoryFile(owner, repo, path, null);
     }
 
-    // Get repository file with an access token
+    // Get repository file with OAuth or GitHub App token
     public String getRepositoryFile(
             String owner,
             String repo,
@@ -78,7 +85,7 @@ public class GitHubService {
         return new String(decoded, StandardCharsets.UTF_8);
     }
 
-    // Get repositories belonging to the authenticated GitHub user
+    // Get repositories belonging to authenticated GitHub user (OAuth)
     public List<MyRepositoryResponse> getMyRepositories(
             String accessToken) {
 
@@ -86,14 +93,84 @@ public class GitHubService {
                 .uri("/user/repos?sort=updated&per_page=100")
                 .header("Authorization", "Bearer " + accessToken)
                 .retrieve()
-                .body(new ParameterizedTypeReference<List<MyRepositoryResponse>>() {});
+                .body(new ParameterizedTypeReference<
+                        List<MyRepositoryResponse>>() {});
 
         return repositories != null
                 ? repositories
                 : new ArrayList<>();
     }
 
-    // Discover dependency files in the repository root
+    // Get all repositories accessible to GitHub App installation
+    public List<MyRepositoryResponse> getInstallationRepositories()
+            throws Exception {
+
+        String installationToken =
+                gitHubAppService.generateInstallationAccessToken();
+
+        List<MyRepositoryResponse> allRepositories = new ArrayList<>();
+
+        int page = 1;
+        boolean hasMore = true;
+
+        while (hasMore) {
+
+            final int currentPage = page;
+
+            InstallationRepositoriesResponse response =
+                    restClient.get()
+                            .uri(uriBuilder -> uriBuilder
+                                    .path("/installation/repositories")
+                                    .queryParam("per_page", 100)
+                                    .queryParam("page", currentPage)
+                                    .build())
+                            .header("Authorization",
+                                    "Bearer " + installationToken)
+                            .retrieve()
+                            .body(InstallationRepositoriesResponse.class);
+
+            List<MyRepositoryResponse> pageRepositories =
+                    response != null
+                            ? response.getRepositories()
+                            : null;
+
+            if (pageRepositories == null || pageRepositories.isEmpty()) {
+                hasMore = false;
+            } else {
+                allRepositories.addAll(pageRepositories);
+                page++;
+            }
+        }
+
+        return allRepositories;
+    }
+
+    // Get a file using GitHub App installation token
+    public String getRepositoryFileUsingApp(
+            String owner,
+            String repo,
+            String path) throws Exception {
+
+        String installationToken =
+                gitHubAppService.generateInstallationAccessToken();
+
+        return getRepositoryFile(owner, repo, path, installationToken);
+    }
+
+    // Discover dependency files using GitHub App installation token
+    public List<DependencyFileResponse> discoverDependencyFilesUsingApp(
+            String owner,
+            String repo,
+            String branch) throws Exception {
+
+        String installationToken =
+                gitHubAppService.generateInstallationAccessToken();
+
+        return discoverDependencyFiles(
+                owner, repo, branch, installationToken);
+    }
+
+    // Discover dependency files in repository root
     public List<DependencyFileResponse> discoverDependencyFiles(
             String owner,
             String repo,
@@ -127,7 +204,7 @@ public class GitHubService {
                 ));
 
             } catch (HttpClientErrorException.NotFound exception) {
-                // File does not exist in the repository root.
+                // Dependency file does not exist in repository root.
             }
         }
 
@@ -140,13 +217,11 @@ public class GitHubService {
         if (fileName.equals("requirements.txt")
                 || fileName.equals("req.txt")
                 || fileName.equals("pyproject.toml")) {
-
             return "PYTHON";
         }
 
         if (fileName.equals("package.json")
                 || fileName.equals("package-lock.json")) {
-
             return "NPM";
         }
 
@@ -155,5 +230,20 @@ public class GitHubService {
         }
 
         return "UNKNOWN";
+    }
+
+    // GitHub installation repositories API response
+    public static class InstallationRepositoriesResponse {
+
+        private List<MyRepositoryResponse> repositories;
+
+        public List<MyRepositoryResponse> getRepositories() {
+            return repositories;
+        }
+
+        public void setRepositories(
+                List<MyRepositoryResponse> repositories) {
+            this.repositories = repositories;
+        }
     }
 }

@@ -1896,3 +1896,244 @@ footer {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* =====================================================
+   SECURESCAN — MINIMAL DARK UI OVERRIDES
+   Keeps existing component class names and functionality.
+   ===================================================== */
+:root {
+  --bg: #0b0f14;
+  --sidebar: #0e131a;
+  --surface: #121922;
+  --surface-hover: #192330;
+  --border: #263241;
+  --primary: #4b8cff;
+  --primary-hover: #6aa0ff;
+  --text: #e8edf5;
+  --muted: #94a0b2;
+  --success: #36c98f;
+  --danger: #f07178;
+}
+
+body { background: var(--bg); color: var(--text); }
+.app-container { background: var(--bg); }
+.sidebar {
+  background: #0d131b;
+  border-right-color: #202b38;
+  box-shadow: none;
+}
+.brand-icon {
+  background: #1c3558;
+  border: 1px solid #2d4c75;
+  border-radius: 10px;
+  box-shadow: none;
+}
+.brand h2 { color: #f1f5f9; }
+.menu-label { color: #77869a; }
+.nav-item {
+  color: #a5b0bf;
+  border-radius: 8px;
+  transition: background .18s ease, color .18s ease;
+}
+.nav-item:hover { background: #18222e; color: #f3f6fb; }
+.nav-item.active {
+  background: #172a43;
+  border-color: #263f5f;
+  color: #8db8ff;
+}
+.nav-item.active svg { color: #8db8ff; }
+.profile { border-top-color: #202b38; }
+.avatar { background: #29466c; }
+.profile strong { color: #e7edf5; }
+.profile span { color: #8794a6; }
+
+.main-content { background: var(--bg); }
+.topbar { border-bottom-color: #202b38; }
+.breadcrumb { color: #8592a4; }
+.topbar h1 { color: #edf2f8; }
+.icon-button {
+  background: #121922;
+  border-color: #293646;
+  color: #aab6c5;
+  box-shadow: none;
+}
+.icon-button:hover {
+  background: #1a2634;
+  border-color: #3b526e;
+  color: #fff;
+}
+.top-profile { color: #d7e0eb; }
+
+.welcome-section h2 { color: #edf2f8; }
+.welcome-section p { color: #98a5b6; }
+.primary-button {
+  background: #3979df;
+  border-color: #3979df;
+  border-radius: 8px;
+  box-shadow: none;
+}
+.primary-button:hover:not(:disabled) {
+  background: #4a8bed;
+  border-color: #4a8bed;
+  box-shadow: none;
+  transform: translateY(-1px);
+}
+
+.stats-grid { gap: 15px; }
+.stat-card {
+  background: #121922;
+  border: 1px solid #263241;
+  border-radius: 10px;
+  box-shadow: none;
+}
+.stat-card:hover {
+  transform: translateY(-2px);
+  border-color: #3a506a;
+}
+.stat-top { color: #a2adbb; }
+.stat-top svg { color: #79aaff; }
+.stat-card h2 { color: #f0f4f9; }
+.stat-card p { color: #8794a5; }
+
+.panel {
+  background: #121922;
+  border: 1px solid #263241;
+  border-radius: 10px;
+  box-shadow: none;
+}
+.panel-header h3 { color: #edf2f8; }
+.panel-header p { color: #929fb0; }
+.panel-header > svg { color: #82adf5; }
+.text-button { color: #8db8ff; }
+.text-button:hover { color: #c1d8ff; }
+
+.repository-row { border-top-color: #263241; }
+.repository-clickable:hover {
+  background: #182330;
+  border-radius: 7px;
+}
+.repo-icon {
+  background: #182638;
+  border-color: #2a405b;
+  color: #8db8ff;
+}
+.repo-info strong { color: #e6edf5; }
+.repo-info span { color: #8d9bad; }
+.connected-badge {
+  color: #70d8aa;
+  background: rgba(54, 201, 143, .08);
+  border-color: rgba(54, 201, 143, .2);
+}
+.repository-status {
+  background: #172333;
+  border-color: #2a3d54;
+  color: #a8c7f7;
+}
+
+.scanning-panel {
+  background: #121c29;
+  border-color: #2c4666;
+  border-radius: 10px;
+  box-shadow: none;
+}
+.scanning-animation {
+  background: #192d47;
+  border-color: #2d4a70;
+  color: #8db8ff;
+}
+.scanning-panel h3 { color: #edf2f8; }
+.scanning-panel p { color: #a0adbd; }
+.scanning-panel span { color: #8795a8; }
+.scanning-progress { background: #263547; }
+.scanning-progress-bar { background: #4b8cff; }
+.scan-success-message {
+  background: rgba(54, 201, 143, .07);
+  border-color: rgba(54, 201, 143, .22);
+  color: #75dcb2;
+}
+
+.activity-panel { margin-top: 18px; }
+.empty-activity { border-top-color: #263241; color: #929fb0; }
+.scan-history-row { border-top-color: #263241; }
+.scan-history-row strong { color: #eaf0f7; }
+.scan-history-row p { color: #929fb0; }
+.scan-history-counts { color: #aab5c3; }
+
+.security-icon {
+  background: #172a40;
+  border-color: #2a4565;
+  color: #8db8ff;
+}
+.security-empty h3 { color: #eaf0f7; }
+.security-empty p { color: #929fb0; }
+.error-message {
+  background: rgba(240, 113, 120, .08);
+  border-color: rgba(240, 113, 120, .25);
+  color: #f3a0a4;
+}
+.error-message a { color: #9fc3ff; }
+footer { color: #788698; }
+
+/* Consistent focus states for keyboard navigation. */
+button:focus-visible, a:focus-visible {
+  outline: 2px solid #75aaff;
+  outline-offset: 3px;
+}
+
+/* Small-screen layout remains compatible with the existing app. */
+@media (max-width: 650px) {
+  .main-content { padding: 20px 15px; }
+  .topbar { gap: 12px; }
+  .stat-card { border-radius: 9px; }
+  .panel { border-radius: 9px; }
+}
+
+
+/* SecureScan navigation and responsive layout improvements */
+.sidebar { flex: 0 0 250px; min-height: 100vh; height: 100vh; overflow-y: auto; }
+.sidebar-nav { width: 100%; }
+.nav-item { min-height: 46px; cursor: pointer; }
+.nav-item span { min-width: 0; }
+.main-content { flex: 1 1 auto; width: calc(100% - 250px); max-width: calc(100% - 250px); min-width: 0; overflow-x: clip; }
+.topbar > div:first-child { min-width: 0; }
+.topbar h1 { overflow-wrap: anywhere; }
+.page-panel { margin-top: 30px; }
+.page-panel h2 { color: #edf2f8; font-size: 22px; margin: 15px 0 8px; }
+.page-description { color: #98a5b6; font-size: 13px; line-height: 1.7; max-width: 650px; margin-bottom: 22px; }
+.page-intro-icon { width: 54px; height: 54px; border-radius: 13px; display: grid; place-items: center; color: #8db8ff; background: #172a43; border: 1px solid #2a4565; }
+.settings-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 0; border-top: 1px solid #263241; }
+.settings-row strong { display: block; color: #eaf0f7; font-size: 13px; }
+.settings-row span:not(.status-pill) { display: block; color: #929fb0; font-size: 11px; margin-top: 6px; }
+.status-pill { display: inline-flex; align-items: center; border-radius: 20px; padding: 6px 10px; color: #aab5c3; background: #1b2633; border: 1px solid #344254; font-size: 10px; white-space: nowrap; }
+.status-good { color: #70d8aa; background: rgba(54,201,143,.08); border-color: rgba(54,201,143,.2); }
+.status-off { color: #f0a1a6; background: rgba(240,113,120,.08); border-color: rgba(240,113,120,.2); }
+.page-panel > .primary-button { margin-top: 20px; }
+.nav-item:focus-visible, .repository-clickable:focus-visible { outline: 2px solid #79aaff; outline-offset: 2px; }
+@media (max-width: 1150px) {
+  .sidebar { flex-basis: 218px; }
+  .main-content { width: calc(100% - 218px); max-width: calc(100% - 218px); padding: 24px 22px; }
+  .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .app-container { display: block; }
+  .sidebar { display: flex; position: relative; top: auto; width: 100%; min-width: 0; height: auto; min-height: 0; padding: 14px; border-right: 0; border-bottom: 1px solid #202b38; overflow: visible; }
+  .brand { margin: 0 0 14px; padding-left: 2px; }
+  .menu-label { display: none; }
+  .sidebar-nav { display: flex; flex-direction: row; gap: 7px; overflow-x: auto; padding-bottom: 4px; }
+  .nav-item { width: auto; min-width: max-content; padding: 10px 12px; }
+  .sidebar-bottom { margin-top: 8px; }
+  .sidebar-bottom > .nav-item { display: none; }
+  .profile { margin-top: 6px; padding: 10px 2px 0; }
+  .main-content { width: 100%; max-width: 100%; padding: 20px 15px; }
+  .topbar { align-items: flex-start; }
+}
+@media (max-width: 480px) {
+  .top-actions { gap: 7px; }
+  .top-profile span, .top-profile > svg { display: none; }
+  .topbar h1 { font-size: 20px; }
+  .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .stat-card { padding: 14px; }
+  .panel { padding: 15px; }
+  .settings-row { align-items: flex-start; }
+}

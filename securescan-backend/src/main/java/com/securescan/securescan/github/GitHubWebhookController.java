@@ -24,16 +24,19 @@ public class GitHubWebhookController {
 
     private final ObjectMapper objectMapper;
     private final GitHubRepositoryRepository repositoryRepository;
+    private final PushScanService pushScanService;
     private final String webhookSecret;
 
     public GitHubWebhookController(
             ObjectMapper objectMapper,
             GitHubRepositoryRepository repositoryRepository,
+            PushScanService pushScanService,
             @Value("${securescan.github.webhook-secret}")
             String webhookSecret) {
 
         this.objectMapper = objectMapper;
         this.repositoryRepository = repositoryRepository;
+        this.pushScanService = pushScanService;
         this.webhookSecret = webhookSecret;
     }
 
@@ -46,17 +49,19 @@ public class GitHubWebhookController {
             @RequestBody String payload) {
 
         try {
+
+            // 1. Verify GitHub webhook signature
             if (!isValidSignature(payload, signature)) {
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                         .body("Invalid webhook signature");
             }
 
+            // 2. Process only push events
             if (!"push".equals(event)) {
                 return ResponseEntity.ok("Event ignored: " + event);
             }
 
             JsonNode root = objectMapper.readTree(payload);
-
             JsonNode repositoryNode = root.path("repository");
 
             long githubRepoId =
@@ -68,6 +73,7 @@ public class GitHubWebhookController {
             String branch =
                     root.path("ref").asText();
 
+            // 3. Validate repository information
             if (githubRepoId <= 0 || fullName.isBlank()) {
                 return ResponseEntity.badRequest()
                         .body("Invalid repository information");
@@ -80,12 +86,14 @@ public class GitHubWebhookController {
             System.out.println("Branch: " + branch);
             System.out.println("--------------------------------");
 
+            // 4. Find repository in SecureScan database
             GitHubRepository repository =
                     repositoryRepository
                             .findByGithubRepoId(githubRepoId)
                             .orElse(null);
 
             if (repository == null) {
+
                 System.out.println(
                         "Repository is not registered in SecureScan: "
                                 + fullName
@@ -101,10 +109,31 @@ public class GitHubWebhookController {
                             + repository.getFullName()
             );
 
-            // Automatic scanning will be connected in the next step.
+            // 5. Check whether the user enabled monitoring
+            if (!repository.isMonitoringEnabled()) {
+
+                System.out.println(
+                        "Monitoring is disabled for: " + fullName
+                );
+
+                return ResponseEntity.ok(
+                        "Push received. Monitoring is disabled."
+                );
+            }
+
+            // 6. Start automatic dependency scanning
+            System.out.println(
+                    "Monitoring enabled. Starting automatic scan..."
+            );
+
+            pushScanService.scanAfterPush(
+                    githubRepoId,
+                    fullName
+            );
 
             return ResponseEntity.ok(
-                    "Push received successfully for " + fullName
+                    "Push received. Automatic scan triggered for "
+                            + fullName
             );
 
         } catch (Exception exception) {
@@ -116,11 +145,13 @@ public class GitHubWebhookController {
         }
     }
 
+    // Verify GitHub HMAC SHA-256 signature
     private boolean isValidSignature(
             String payload,
             String signature) {
 
         try {
+
             if (signature == null
                     || !signature.startsWith("sha256=")) {
                 return false;

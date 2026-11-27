@@ -23,6 +23,8 @@ public class GitHubUser {
     @Column(nullable = false)
     private String username;
 
+    private String email;
+
     private String avatarUrl;
 
     @Column(length = 2000)
@@ -61,6 +63,14 @@ public class GitHubUser {
 
     public void setUsername(String username) {
         this.username = username;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
     }
 
     public String getAvatarUrl() {
